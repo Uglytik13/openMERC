@@ -655,6 +655,15 @@ CL_Ghoul_AddViewWeapon(void)
 	gun.frame = x->gun_id;
 	gun.flags = CLG_VIEWWEAPON_FLAGS;
 	gun.backlerp = 1.0f - cl.lerpfrac;
+	if (gun_model)
+	{
+		gun.model = gun_model;
+		gun.frame = gun_frame;
+		gun.oldframe = gun_frame;
+		gun.flags = RF_MINLIGHT | RF_DEPTHHACK | RF_WEAPONMODEL;
+		VectorCopy(cl.refdef.viewangles, gun.angles);
+		gun.backlerp = 0.0f;
+	}
 
 	if (clg_dumping)
 	{
