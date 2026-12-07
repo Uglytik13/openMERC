@@ -419,9 +419,15 @@ CL_Player_FireEffects(int weapon, int alternate)
 	}
 
 	if (weapon > 0)
-	{
-		CLFX_PredictedFire(alternate ? weapon + 11 : weapon - 1);
-	}
+{
+    /* UCL-006: Native firing animation trigger */
+    if (!alternate)
+    {
+        Com_Printf("UCL: Primary fire detected\n");
+    }
+
+    CLFX_PredictedFire(alternate ? weapon + 11 : weapon - 1);
+}
 }
 
 /* the engine's own handlers on the replicated view weapon, while the client does not predict */
