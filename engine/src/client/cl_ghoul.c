@@ -660,6 +660,17 @@ CL_Ghoul_AddViewWeapon(void)
 		gun.model = gun_model;
 		gun.frame = gun_frame;
 		gun.oldframe = gun_frame;
+		/* UCL-007B: Automatic MD2 firing animation */
+{
+    extern float UCL_GetFireElapsed(void);
+    float elapsed = UCL_GetFireElapsed();
+
+    if (elapsed >= 0.0f && elapsed < 0.4f)
+    {
+        gun.frame = 5 + (int)(elapsed * 10.0f);
+        gun.oldframe = gun.frame;
+    }
+}
 		gun.flags = RF_MINLIGHT | RF_DEPTHHACK | RF_WEAPONMODEL;
 		VectorCopy(cl.refdef.viewangles, gun.angles);
 		gun.backlerp = 0.0f;
