@@ -405,6 +405,22 @@ CL_Player_NoteEffect(const char *note)
 
 /* client imports 2/3: the predicted fire effects with code = weapon id - 1 (primary) or weapon id + 11
    (alternate) (SPEC-400 "View weapon" 2); weapon < 0: the weapon of the player state's view weapon */
+/* UCL-007: MD2 firing animation timer */
+static float ucl_fire_start = -1.0f;
+
+static void
+UCL_StartFireAnimation(void)
+{
+    ucl_fire_start = CL_Ghoul_GameClock();
+}
+float
+UCL_GetFireElapsed(void)
+{
+    if (ucl_fire_start < 0.0f)
+        return -1.0f;
+
+    return CL_Ghoul_GameClock() - ucl_fire_start;
+}
 void
 CL_Player_FireEffects(int weapon, int alternate)
 {
@@ -421,10 +437,11 @@ CL_Player_FireEffects(int weapon, int alternate)
 	if (weapon > 0)
 {
     /* UCL-006: Native firing animation trigger */
-    if (!alternate)
-    {
-        Com_Printf("UCL: Primary fire detected\n");
-    }
+   if (!alternate)
+{
+    UCL_StartFireAnimation();
+    Com_Printf("UCL: Primary fire detected\n");
+}
 
     CLFX_PredictedFire(alternate ? weapon + 11 : weapon - 1);
 }
