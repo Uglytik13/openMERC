@@ -476,6 +476,14 @@ V_Gun_Model_f(void)
 
 	Com_sprintf(name, sizeof(name), "models/%s/tris.md2", Cmd_Argv(1));
 	gun_model = R_RegisterModel(name);
+	if (gun_model)
+{
+    Com_Printf("UCL: MD2 model loaded successfully\n");
+}
+else
+{
+    Com_Printf("UCL: MD2 model failed to load\n");
+}
 }
 
 static int
