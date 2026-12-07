@@ -2376,6 +2376,10 @@ DrawEntity(entity_t *e, int index)
 		GL3_Post_MarkWeapon((e->flags & SOF_RF_WEAPONMODEL) != 0);
 		DrawGhoulEntity(e, se);
 		GL3_Post_MarkWeapon(false);
+		}
+else if (e->model && ((gl3model_t *)e->model)->type == mod_alias)
+{
+    GL3_DrawAliasModel(e);
 	}
 	else if (!e->model)
 	{
