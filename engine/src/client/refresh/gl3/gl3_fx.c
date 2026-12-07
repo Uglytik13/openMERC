@@ -2378,7 +2378,13 @@ DrawEntity(entity_t *e, int index)
 		GL3_Post_MarkWeapon(false);
 		}
 else if (e->model && ((gl3model_t *)e->model)->type == mod_alias)
+	static int ucl_reported = 0;
+
+if (!ucl_reported && (e->flags & RF_WEAPONMODEL))
 {
+    R_Printf(PRINT_ALL, "UCL: MD2 reached renderer\n");
+    ucl_reported = 1;
+}
     GL3_DrawAliasModel(e);
 	}
 	else if (!e->model)
