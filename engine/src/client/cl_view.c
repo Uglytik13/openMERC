@@ -478,6 +478,7 @@ V_Gun_Model_f(void)
 	gun_model = R_RegisterModel(name);
 	if (gun_model)
 {
+	gun_frame = 9;
     Com_Printf("UCL: MD2 model loaded successfully\n");
 }
 else
