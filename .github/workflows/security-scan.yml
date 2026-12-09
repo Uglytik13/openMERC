@@ -1,0 +1,44 @@
+
+name: Security Scan
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Build workflow run ID'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  scan:
+    name: Scan Windows Artifact
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Retrieve Windows artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: openMERC-win32
+          path: scan-target
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.run_id }}
+
+      - name: Install ClamAV
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clamav clamav-freshclam
+          sudo systemctl stop clamav-freshclam || true
+          sudo freshclam
+
+      - name: Scan artifact
+        run: |
+          clamscan --recursive \
+            --scan-archive=yes \
+            --alert-exceeds-max=yes \
+            --max-filesize=200M \
+            --max-scansize=500M \
+            scan-target
