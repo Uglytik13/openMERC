@@ -657,23 +657,29 @@ CL_Ghoul_AddViewWeapon(void)
 	gun.backlerp = 1.0f - cl.lerpfrac;
 	if (gun_model)
 	{
-		gun.model = gun_model;
+	gun.model = gun_model;
 		gun.frame = gun_frame;
 		gun.oldframe = gun_frame;
-		/* UCL-007B: Automatic MD2 firing animation */
-{
-    extern float UCL_GetFireElapsed(void);
-    float elapsed = UCL_GetFireElapsed();
+		gun.backlerp = 0.0f;
 
-    if (elapsed >= 0.0f && elapsed < 0.4f)
-    {
-        gun.frame = 5 + (int)(elapsed * 10.0f);
-        gun.oldframe = gun.frame;
-    }
-}
+		/* UCL-009: Smooth Operator */
+		{
+			extern float UCL_GetFireElapsed(void);
+			float elapsed = UCL_GetFireElapsed();
+
+			if (elapsed >= 0.0f && elapsed < 0.4f)
+			{
+				float progress = elapsed * 10.0f;
+				int step = (int)progress;
+
+				gun.oldframe = 5 + step;
+				gun.frame = gun.oldframe + 1;
+				gun.backlerp = 1.0f - (progress - step);
+			}
+		}
+
 		gun.flags = RF_MINLIGHT | RF_DEPTHHACK | RF_WEAPONMODEL;
 		VectorCopy(cl.refdef.viewangles, gun.angles);
-		gun.backlerp = 0.0f;
 	}
 
 	if (clg_dumping)
