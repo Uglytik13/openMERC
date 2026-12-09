@@ -479,7 +479,7 @@ V_Gun_Model_f(void)
 	if (gun_model)
 {
 	gun_frame = 9;
-    Com_Printf("UCL: MD2 model loaded successfully\n");
+    Com_Printf("UCL-008: MD2 loaded, resting frame %i\n", gun_frame);
 }
 else
 {
