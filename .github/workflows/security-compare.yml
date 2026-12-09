@@ -1,0 +1,124 @@
+
+name: Security Compare
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  compare:
+    name: Compare Builds 11 and 13
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Retrieve Build 11
+        uses: actions/download-artifact@v4
+        with:
+          name: openMERC-win32
+          path: build11
+          github-token: ${{ github.token }}
+          run-id: '48193757266'
+
+      - name: Retrieve Build 13
+        uses: actions/download-artifact@v4
+        with:
+          name: openMERC-win32
+          path: build13
+          github-token: ${{ github.token }}
+          run-id: '48214350478'
+
+      - name: Verify and compare packages
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import zipfile
+          import re
+          from pathlib import Path
+
+          def inspect_build(folder):
+              root = Path(folder)
+              package = root / "openMERC-0.2.5-win32.zip"
+              checksum = root / "openMERC-0.2.5-win32.zip.sha256"
+
+              expected = re.search(
+                  r"\b[0-9a-fA-F]{64}\b",
+                  checksum.read_text(encoding="utf-8-sig")
+              )
+
+              actual = hashlib.sha256(
+                  package.read_bytes()
+              ).hexdigest()
+
+              if not expected or actual != expected.group().lower():
+                  raise RuntimeError(f"{folder}: checksum mismatch")
+
+              print(f"{folder}: SHA256 verified")
+              print(f"Package SHA256: {actual}")
+
+              destination = root / "extracted"
+              destination.mkdir()
+              hashes = {}
+
+              with zipfile.ZipFile(package) as archive:
+                  members = archive.infolist()
+
+                  if sum(m.file_size for m in members) > 500 * 1024**2:
+                      raise RuntimeError("Archive exceeds size limit")
+
+                  for index, member in enumerate(members):
+                      if member.is_dir():
+                          continue
+
+                      name = member.filename.replace("\\", "/")
+                      basename = name.rsplit("/", 1)[-1]
+
+                      if basename in ("", ".", "..") or name in hashes:
+                          raise RuntimeError("Invalid archive member")
+
+                      data = archive.read(member)
+                      hashes[name] = hashlib.sha256(data).hexdigest()
+
+                      target = destination / str(index)
+                      target.mkdir()
+                      (target / basename).write_bytes(data)
+
+              print(f"{folder}: Archive integrity verified")
+              print(f"Extracted files: {len(hashes)}")
+              return hashes
+
+          old = inspect_build("build11")
+          new = inspect_build("build13")
+
+          print("\n--- FILE COMPARISON ---")
+
+          for name in sorted(old.keys() | new.keys()):
+              if name not in old:
+                  print("ADDED:", repr(name))
+              elif name not in new:
+                  print("REMOVED:", repr(name))
+              elif old[name] != new[name]:
+                  print("CHANGED:", repr(name))
+                  print("  Build 11:", old[name])
+                  print("  Build 13:", new[name])
+              else:
+                  print("UNCHANGED:", repr(name))
+          PY
+
+      - name: Install ClamAV
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clamav clamav-freshclam
+          sudo systemctl stop clamav-freshclam || true
+          sudo freshclam
+
+      - name: Scan extracted files
+        run: |
+          clamscan --recursive \
+            --alert-exceeds-max=yes \
+            --max-filesize=200M \
+            --max-scansize=500M \
+            build11/extracted build13/extracted
