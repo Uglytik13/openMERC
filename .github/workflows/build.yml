@@ -26,6 +26,7 @@ jobs:
     runs-on: windows-2022
     env:
       VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\vcpkg-cache
+      VCPKG_BINARY_SOURCES: clear
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,6 +35,7 @@ jobs:
       # vcpkg's binary cache: restored here, saved right after the dependencies are built (not only when the whole
       # job succeeds); vcpkg itself skips cached packages whose ABI changed with the runner's vcpkg
       - name: vcpkg binary cache (restore)
+        if: false
         id: vcpkg-cache
         uses: actions/cache/restore@v4
         with:
@@ -56,7 +58,7 @@ jobs:
           if (-not $ok) { exit 1 }
 
       - name: vcpkg binary cache (save)
-        if: steps.vcpkg-cache.outputs.cache-hit != 'true'
+        if: false
         uses: actions/cache/save@v4
         with:
           path: vcpkg-cache
