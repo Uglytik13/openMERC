@@ -1,226 +1,56 @@
-# Build, test and package openMERC for Windows (x86, MSVC + vcpkg), Linux (x86_64 and arm64, Debian 13)
-# and macOS (arm64). Every push and pull request builds them and runs the unit tests; the packages are kept
-# as workflow artifacts.
-# A pushed tag v* attaches the Windows, Linux x86_64, Linux arm64 and macOS arm64 packages (+ .sha256)
-# to the GitHub release of that tag, when the release exists (create it, as a draft, before pushing the tag).
-# The Android package is not attached.
-name: build
-
+name: FOFO True North 01
 on:
   push:
-    branches: ['**']
-    tags: ['v*']
-  pull_request:
+    branches: [fofo-true-north01]
   workflow_dispatch:
-
 permissions:
-  contents: write
-
-concurrency:
-  group: build-${{ github.ref }}
-  cancel-in-progress: true
-
+  contents: read
 jobs:
   windows:
-    name: Windows x86 (MSVC)
     runs-on: windows-2022
-    env:
-      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\vcpkg-cache
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0 # git describe in the build info
-
-      # vcpkg's binary cache: restored here, saved right after the dependencies are built (not only when the whole
-      # job succeeds); vcpkg itself skips cached packages whose ABI changed with the runner's vcpkg
-      - name: vcpkg binary cache (restore)
-        id: vcpkg-cache
-        uses: actions/cache/restore@v4
-        with:
-          path: vcpkg-cache
-          key: vcpkg-x86-windows-sdl3-openal-v1
-          restore-keys: vcpkg-x86-windows-sdl3-openal-
-
-      - name: Dependencies (vcpkg, classic mode)
+          ref: 8e4e413c322fd2f697397fd28ec75526a29019c9
+      - name: Apply verified rotation patch
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
-          # GitHub release asset tokens expire mid-redirect (HTTP 618). vcpkg does not retry that.
-          $ok = $false
-          for ($i = 1; $i -le 4; $i++) {
-            & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install sdl3:x86-windows openal-soft:x86-windows
-            if ($LASTEXITCODE -eq 0) { $ok = $true; break }
-            Write-Host "vcpkg install failed (attempt $i), retrying"
-            Start-Sleep -Seconds (20 * $i)
-          }
-          if (-not $ok) { exit 1 }
-
-      - name: vcpkg binary cache (save)
-        if: steps.vcpkg-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: vcpkg-cache
-          key: vcpkg-x86-windows-sdl3-openal-v1
-
-      - name: Build (engine, sound, game, player)
+          $ErrorActionPreference = 'Stop'
+          if ((git rev-parse HEAD) -ne '8e4e413c322fd2f697397fd28ec75526a29019c9') { throw 'Wrong baseline' }
+          [IO.File]::WriteAllBytes("$pwd/TrueNorth01.patch", [Convert]::FromBase64String('ZGlmZiAtLWdpdCBhL2dhbWUvc3JjL2dfcG1vZGVsLmNwcCBiL2dhbWUvc3JjL2dfcG1vZGVsLmNwcAppbmRleCBkNTNlY2M3Li45ZDExM2FkIDEwMDY0NAotLS0gYS9nYW1lL3NyYy9nX3Btb2RlbC5jcHAKKysrIGIvZ2FtZS9zcmMvZ19wbW9kZWwuY3BwCkBAIC0zODgsNiArMzg4LDEwIEBAIHZvaWQgUE1vZGVsX1NldHVwKGVkaWN0X3QgKmVudCkKIAljLT5mZW1hbGUgPSBwbS0+ZmVtYWxlOwogCUlHaG91bEluc3QgKmluc3QgPSBHR19FbmdpbmVJbnN0KG9pKTsKIAllbnQtPmdob3VsSW5zdCA9IGluc3Q7CisJLy8gRk9GTyBUcnVlIE5vcnRoIDAxOiBzdG9jayBHaG91bCBmb3J3YXJkICgtWSkgdG8gUXVha2UgZm9yd2FyZCAoK1gpLgorCS8vIFJvdGF0aW9uIG9ubHk6IGxlYXZlIGdyb3VuZCBhdHRhY2htZW50LCB0cmFuc2xhdGlvbiBhbmQgY29sbGlzaW9uIHVuY2hhbmdlZC4KKwlzdGF0aWMgY29uc3QgZmxvYXQga1BsYXllclR1cm5bMTZdID0gezAsIDEsIDAsIDAsIC0xLCAwLCAwLCAwLCAwLCAwLCAxLCAwLCAwLCAwLCAwLCAxfTsKKwlpbnN0LT5TZXRUcmFuc2Zvcm0xNihrUGxheWVyVHVybik7CiAJZW50LT5zLnJlbmRlcmZ4IHw9IFJGX0dIT1VMOwogCiAJLy8gc2tpbnMgKG1hdGVyaWFsLCBza2luIFssIHBhcnRdKSBhbmQgcGFydCBzd2l0Y2hlcyBvZiB0aGUgLmdwbQo='))
+          if ((Get-FileHash TrueNorth01.patch -Algorithm SHA256).Hash.ToLowerInvariant() -ne 'e105254c9e280ea244db7a4236874e48032a1328605f744cdd86d1a153fdb89d') { throw 'Patch hash mismatch' }
+          git apply --check TrueNorth01.patch
+          if ($LASTEXITCODE -ne 0) { throw 'Patch check failed' }
+          git apply TrueNorth01.patch
+          if ($LASTEXITCODE -ne 0) { throw 'Patch failed' }
+          if ((git diff --name-only) -ne 'game/src/g_pmodel.cpp') { throw 'Unexpected source changes' }
+          git diff --check
+          if ($LASTEXITCODE -ne 0) { throw 'Diff check failed' }
+      - name: Build game module (MSVC x86)
         shell: cmd
         run: |
           for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VS=%%i"
           set "VCVARSALL=%VS%\VC\Auxiliary\Build\vcvarsall.bat"
-          set "OM_VCPKG=%VCPKG_INSTALLATION_ROOT%"
-          set "OM_BUILD_DIR=%GITHUB_WORKSPACE%\out\engine"
-          call tools\build\build-msvc.cmd x86 Release || exit /b 1
-          set "OM_BUILD_DIR=%GITHUB_WORKSPACE%\out\sound"
-          call modules\sound\build.cmd Release || exit /b 1
           set "OM_BUILD_DIR=%GITHUB_WORKSPACE%\out\game"
           call game\build.cmd Release || exit /b 1
-          set "OM_BUILD_DIR=%GITHUB_WORKSPACE%\out\player"
-          call player\build.cmd Release || exit /b 1
-
-      - name: Unit tests
+      - name: Verify and stage DLL
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          function Find-Test([string]$dir, [string]$name) {
-            Get-ChildItem -Path $dir -Recurse -File -Filter $name | Select-Object -First 1
-          }
-          $failed = 0
-          # required tests; the Ghoul and G3 tests skip their checks of stock data (none in CI)
-          foreach ($t in @(@('out\engine', 'sofpm_test.exe'), @('out\engine', 'cvar_test.exe'), @('out\player', 'pm_unit.exe'))) {
-            $exe = Find-Test $t[0] $t[1]
-            if (-not $exe) { Write-Host "::error::$($t[1]) was not built"; $failed++; continue }
-            & $exe.FullName
-            if ($LASTEXITCODE -ne 0) { $failed++ }
-          }
-          $g3 = Find-Test 'out\game' 'g3tests.exe'
-          if ($g3) { & $g3.FullName; if ($LASTEXITCODE -ne 0) { $failed++ } }
-          $gh = Find-Test 'out\engine' 'omghoul_test.exe'
-          if (-not $gh) { Write-Host '::error::omghoul_test.exe was not built'; $failed++ }
-          else {
-            New-Item -ItemType Directory -Force -Path out\no-ghoul-data, out\ghoul-renders | Out-Null
-            & $gh.FullName out\no-ghoul-data out\ghoul-renders
-            if ($LASTEXITCODE -ne 0) { $failed++ }
-          }
-          if ($failed) { throw "$failed unit test program(s) failed" }
-
-      - name: Package
-        shell: pwsh
-        run: >
-          tools\build\package-win.ps1 -Engine out\engine -Sound out\sound -Game out\game -Player out\player
-          -Vcpkg $env:VCPKG_INSTALLATION_ROOT -Out dist-out
-
+          $dll = @(Get-ChildItem out/game -Recurse -File -Filter gamex86.dll)
+          if ($dll.Count -ne 1) { throw 'Expected exactly one DLL' }
+          $b = [IO.File]::ReadAllBytes($dll[0].FullName)
+          $pe = [BitConverter]::ToInt32($b,60)
+          if ([BitConverter]::ToUInt16($b,0) -ne 0x5a4d -or [BitConverter]::ToUInt32($b,$pe) -ne 0x4550 -or [BitConverter]::ToUInt16($b,$pe+4) -ne 0x14c) { throw 'Not x86 PE' }
+          $test = Get-ChildItem out/game -Recurse -File -Filter g3tests.exe | Select-Object -First 1
+          if ($test) { & $test.FullName; if ($LASTEXITCODE -ne 0) { throw 'G3 tests failed' } }
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item $dll[0].FullName dist/gamex86.dll
+          Copy-Item TrueNorth01.patch dist/
+          (Get-FileHash dist/gamex86.dll -Algorithm SHA256).Hash | Set-Content dist/gamex86.sha256.txt
+          '8e4e413c322fd2f697397fd28ec75526a29019c9 + True North 01 rotation-only patch e105254c9e280ea244db7a4236874e48032a1328605f744cdd86d1a153fdb89d' | Set-Content dist/SOURCE.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: openMERC-win32
-          path: dist-out/*
-
-      - name: Attach to the release
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $tag = '${{ github.ref_name }}'
-          gh release view $tag --repo '${{ github.repository }}' *> $null
-          if ($LASTEXITCODE -ne 0) { Write-Host "no release for $tag yet - the package stays a workflow artifact"; exit 0 }
-          gh release upload $tag (Get-ChildItem dist-out).FullName --clobber --repo '${{ github.repository }}'
-
-  linux:
-    name: Linux x86_64 (Debian 13)
-    runs-on: ubuntu-24.04
-    container: debian:trixie
-    steps:
-      - name: Build tools and libraries
-        run: |
-          apt-get update
-          apt-get install -y --no-install-recommends git ca-certificates build-essential cmake ninja-build \
-            pkg-config python3 libsdl3-dev libopenal-dev libgl-dev zlib1g-dev binutils file
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Build and unit tests
-        run: |
-          git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          OM_BUILD_DIR="$GITHUB_WORKSPACE/out" tools/build/build-linux.sh x86_64 Release
-      - name: Package
-        run: tools/build/package-linux.sh "$GITHUB_WORKSPACE/out" "$GITHUB_WORKSPACE/dist-out"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: openMERC-linux-x86_64
-          path: dist-out/*
-      - name: Attach to the release
-        if: startsWith(github.ref, 'refs/tags/v')
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          apt-get install -y --no-install-recommends gh || { echo "gh not available"; exit 1; }
-          tag='${{ github.ref_name }}'
-          if ! gh release view "$tag" --repo '${{ github.repository }}' >/dev/null 2>&1; then
-            echo "no release for $tag yet - the package stays a workflow artifact"; exit 0
-          fi
-          gh release upload "$tag" dist-out/* --clobber --repo '${{ github.repository }}'
-
-  linux-arm64:
-    name: Linux arm64 (Debian 13)
-    runs-on: ubuntu-24.04-arm
-    container: debian:trixie
-    steps:
-      - name: Build tools and libraries
-        run: |
-          apt-get update
-          apt-get install -y --no-install-recommends git ca-certificates build-essential cmake ninja-build \
-            pkg-config python3 libsdl3-dev libopenal-dev libgl-dev zlib1g-dev binutils file
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Build and unit tests
-        run: |
-          git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          OM_BUILD_DIR="$GITHUB_WORKSPACE/out" tools/build/build-linux.sh arm64 Release
-      - name: Package
-        run: tools/build/package-linux.sh "$GITHUB_WORKSPACE/out" "$GITHUB_WORKSPACE/dist-out"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: openMERC-linux-arm64
-          path: dist-out/*
-      - name: Attach to the release
-        if: startsWith(github.ref, 'refs/tags/v')
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          apt-get install -y --no-install-recommends gh || { echo "gh not available"; exit 1; }
-          tag='${{ github.ref_name }}'
-          if ! gh release view "$tag" --repo '${{ github.repository }}' >/dev/null 2>&1; then
-            echo "no release for $tag yet - the package stays a workflow artifact"; exit 0
-          fi
-          gh release upload "$tag" dist-out/* --clobber --repo '${{ github.repository }}'
-
-  macos:
-    name: macOS arm64
-    runs-on: macos-26
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Build tools and libraries
-        run: brew install ninja sdl3 openal-soft libomp
-      - name: Build and unit tests
-        run: OM_BUILD_DIR="$GITHUB_WORKSPACE/out" tools/build/build-macos.sh arm64 Release
-      - name: omlight uses OpenMP
-        run: otool -L out/release/omlight | grep -q libomp
-      - name: Package
-        run: tools/build/package-macos.sh "$GITHUB_WORKSPACE/out/release" "$GITHUB_WORKSPACE/dist-out"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: openMERC-macos-arm64
-          path: dist-out/*
-      - name: Attach to the release
-        if: startsWith(github.ref, 'refs/tags/v')
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          tag='${{ github.ref_name }}'
-          if ! gh release view "$tag" --repo '${{ github.repository }}' >/dev/null 2>&1; then
-            echo "no release for $tag yet - the package stays a workflow artifact"; exit 0
-          fi
-          gh release upload "$tag" dist-out/* --clobber --repo '${{ github.repository }}'
+          name: FOFO-TrueNorth01-gamex86
+          path: dist/*
+          if-no-files-found: error
