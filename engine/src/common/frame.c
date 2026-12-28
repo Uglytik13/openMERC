@@ -393,7 +393,7 @@ Qcommon_Init(int argc, char **argv)
 	host_speeds_cvar = Cvar_Get("host_speeds", "0", 0);
 	log_stats_cvar = Cvar_Get("log_stats", "0", 0);
 	developer = Cvar_Get("developer", "0", 0);
-	timescale = Cvar_Get("timescale", "1", 0);
+	timescale = Cvar_Get("timescale", "0.74", 0);
 	fixedtime = Cvar_Get("fixedtime", "0", 0);
 	logfile_active = Cvar_Get("logfile", "0", 0);
 	showtrace_cvar = Cvar_Get("showtrace", "0", 0);
