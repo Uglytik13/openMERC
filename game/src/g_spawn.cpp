@@ -894,7 +894,7 @@ void SP_worldspawn(edict_t *ent)
 		gi.imageindex(va("pics/scope/arrows128_%d", i));
 
 	gix.cvar_set("sv_gravity", st.gravity ? st.gravity : "800");
-	gix.cvar_set("timescale", "1.0");
+	gix.cvar_set("timescale", "0.74");
 
 	sm_meat_index = 0;
 	snd_talk = gi.soundindex("misc/talk.wav");
