@@ -1,25 +1,25 @@
-# FOFO Gunfighter01A: Windows-only test workflow.
-# Install as .github/workflows/build.yml on fofo-gunfighter01a.
-# Pinned UCL009 + full Gunsmith02 + Gunfighter routing AND visible-console fix.
+# FOFO Timekeeper01: Windows-only test workflow.
+# Install as .github/workflows/build.yml on fofo-timekeeper01.
+# Pinned UCL009 + Gunsmith02 + ConsoleFix + Timekeeper01.
 # No releases, no push, no macOS/Linux builds; never uploads stock package.
-name: FOFO Gunfighter01A Verified
+name: FOFO Timekeeper01
 
 on:
   push:
-    branches: ['fofo-gunfighter01a']
+    branches: ['fofo-timekeeper01']
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: fofo-gunfighter01a-${{ github.ref }}
+  group: fofo-timekeeper01-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   windows:
     name: Windows x86 - FOFO verified
-    if: github.ref == 'refs/heads/fofo-gunfighter01a'
+    if: github.ref == 'refs/heads/fofo-timekeeper01'
     runs-on: windows-2022
     env:
       VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\vcpkg-cache
@@ -30,7 +30,7 @@ jobs:
           persist-credentials: false
           ref: 8e4e413c322fd2f697397fd28ec75526a29019c9
 
-      - name: Apply pinned Gunsmith02 and ConsoleFix; verify exact source
+      - name: Apply pinned Gunsmith02, ConsoleFix and Timekeeper01; verify exact source
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -310,11 +310,19 @@ jobs:
           git apply 'Gunfighter01-ConsoleFix.patch'
           if ($LASTEXITCODE -ne 0) { throw 'FOFO patch application failed: Gunfighter01-ConsoleFix.patch' }
 
+          # Timekeeper01: exactly three approved substitutions.
+          [IO.File]::WriteAllBytes((Join-Path (Get-Location).Path 'Timekeeper01.patch'), [Convert]::FromBase64String('LS0tIGEvZW5naW5lL3NyYy9jb21tb24vZnJhbWUuYworKysgYi9lbmdpbmUvc3JjL2NvbW1vbi9mcmFtZS5jCkBAIC0zOTMsNyArMzkzLDcgQEAKIAlob3N0X3NwZWVkc19jdmFyID0gQ3Zhcl9HZXQoImhvc3Rfc3BlZWRzIiwgIjAiLCAwKTsKIAlsb2dfc3RhdHNfY3ZhciA9IEN2YXJfR2V0KCJsb2dfc3RhdHMiLCAiMCIsIDApOwogCWRldmVsb3BlciA9IEN2YXJfR2V0KCJkZXZlbG9wZXIiLCAiMCIsIDApOwotCXRpbWVzY2FsZSA9IEN2YXJfR2V0KCJ0aW1lc2NhbGUiLCAiMSIsIDApOworCXRpbWVzY2FsZSA9IEN2YXJfR2V0KCJ0aW1lc2NhbGUiLCAiMC43NSIsIDApOwogCWZpeGVkdGltZSA9IEN2YXJfR2V0KCJmaXhlZHRpbWUiLCAiMCIsIDApOwogCWxvZ2ZpbGVfYWN0aXZlID0gQ3Zhcl9HZXQoImxvZ2ZpbGUiLCAiMCIsIDApOwogCXNob3d0cmFjZV9jdmFyID0gQ3Zhcl9HZXQoInNob3d0cmFjZSIsICIwIiwgMCk7Ci0tLSBhL2dhbWUvc3JjL2dfc3Bhd24uY3BwCisrKyBiL2dhbWUvc3JjL2dfc3Bhd24uY3BwCkBAIC04OTQsNyArODk0LDcgQEAKIAkJZ2kuaW1hZ2VpbmRleCh2YSgicGljcy9zY29wZS9hcnJvd3MxMjhfJWQiLCBpKSk7CiAKIAlnaXguY3Zhcl9zZXQoInN2X2dyYXZpdHkiLCBzdC5ncmF2aXR5ID8gc3QuZ3Jhdml0eSA6ICI4MDAiKTsKLQlnaXguY3Zhcl9zZXQoInRpbWVzY2FsZSIsICIxLjAiKTsKKwlnaXguY3Zhcl9zZXQoInRpbWVzY2FsZSIsICIwLjc1Iik7CiAKIAlzbV9tZWF0X2luZGV4ID0gMDsKIAlzbmRfdGFsayA9IGdpLnNvdW5kaW5kZXgoIm1pc2MvdGFsay53YXYiKTsKLS0tIGEvZW5naW5lL3NyYy9jbGllbnQvY2xfbWFpbi5jCisrKyBiL2VuZ2luZS9zcmMvY2xpZW50L2NsX21haW4uYwpAQCAtNjk4LDcgKzY5OCw3IEBACiAKIC8qIE9wZW5NZXJjIChJNmgpOiB0aGUgU29GIDEuMDdmIGxpc3QgKFNQRUMtMzEwIHNlY3Rpb24gMTQpICovCiBjaGVhdHZhcl90IGNoZWF0dmFyc1tdID0gewotCXsidGltZXNjYWxlIiwgIjEifSwKKwl7InRpbWVzY2FsZSIsICIwLjc1In0sCiAJeyJ0aW1lZGVtbyIsICIwIn0sCiAJeyJmcmVlemV3b3JsZCIsICIwIn0sCiAJeyJyX2RyYXd3b3JsZCIsICIxIn0sCg=='))
+          if ((Get-FileHash -Algorithm SHA256 'Timekeeper01.patch').Hash.ToLowerInvariant() -ne 'f9ba68f3e58f61614c09b14121a3a32b94d137b6852d7d37a45155806e928d54') { throw 'Timekeeper patch hash mismatch' }
+          git apply --check 'Timekeeper01.patch'
+          if ($LASTEXITCODE -ne 0) { throw 'Timekeeper patch check failed' }
+          git apply 'Timekeeper01.patch'
+          if ($LASTEXITCODE -ne 0) { throw 'Timekeeper patch application failed' }
+
           $ErrorActionPreference = 'Stop'
           @'
           from pathlib import Path
           import hashlib
-          expected = {'engine/src/client/cl_ghoul.c': '7bec2580ee96f5ad6ae008dbc993f7869e5c07fe26739e38ed82aeff3566da11', 'engine/src/client/header/cl_ghoul.h': '99db2b51106ed8c01248d2ea71c3c5118fe07872d943ff1c934da87f4668fbe2', 'engine/src/ghoul/ghoul_draw.cpp': '4754832b096992da13caef42e74f1e7b718b8760a8e07636581eee648be53616', 'engine/src/ghoul/ghoul_internal.h': '532be6354c111bebb0eab07e9b47dc252bd86d131d563cd9bb5f6515027409b5', 'engine/src/ghoul/ghoul_system.cpp': '135395e11c8d761fe3ca8caee167e0dd468e3cdfd51e6fe6cb3af3286f27502f', 'engine/src/ghoul/fofo_grip_fit.h': '91a3a3c92646a6a42c7bbbf522a50417c9d16e7625aa02cb78d36492d4e7c2ec', 'engine/src/client/cl_console.c': '64f421f667cfe1245237e3cb82cc87418c81b8bd11604c6f7c75e4cf8a326ab7', 'engine/src/client/cl_keyboard.c': '556281a305e86dff63441971406fd8d3bc6c94d249b1ccf5fe09b2585992052b', 'engine/src/client/header/client.h': 'ffccbf4e2ccf43758249ebcf7d5c59cc62802d8a79316fc9d6aaf7d04f5f96df', 'engine/src/client/menu/menu.c': 'a8b0cb5d054894a86c3ac28aa2878a6cf7ad27ade14d5a34c8dfe6523e8ba052', 'engine/src/client/cl_screen.c': '7722ab36edcfe17df2586cf8497d3e2a2a536c923448ad481f579d758fbce84f'}
+          expected = {'engine/src/client/cl_ghoul.c': '7bec2580ee96f5ad6ae008dbc993f7869e5c07fe26739e38ed82aeff3566da11', 'engine/src/client/header/cl_ghoul.h': '99db2b51106ed8c01248d2ea71c3c5118fe07872d943ff1c934da87f4668fbe2', 'engine/src/ghoul/ghoul_draw.cpp': '4754832b096992da13caef42e74f1e7b718b8760a8e07636581eee648be53616', 'engine/src/ghoul/ghoul_internal.h': '532be6354c111bebb0eab07e9b47dc252bd86d131d563cd9bb5f6515027409b5', 'engine/src/ghoul/ghoul_system.cpp': '135395e11c8d761fe3ca8caee167e0dd468e3cdfd51e6fe6cb3af3286f27502f', 'engine/src/ghoul/fofo_grip_fit.h': '91a3a3c92646a6a42c7bbbf522a50417c9d16e7625aa02cb78d36492d4e7c2ec', 'engine/src/client/cl_console.c': '64f421f667cfe1245237e3cb82cc87418c81b8bd11604c6f7c75e4cf8a326ab7', 'engine/src/client/cl_keyboard.c': '556281a305e86dff63441971406fd8d3bc6c94d249b1ccf5fe09b2585992052b', 'engine/src/client/header/client.h': 'ffccbf4e2ccf43758249ebcf7d5c59cc62802d8a79316fc9d6aaf7d04f5f96df', 'engine/src/client/menu/menu.c': 'a8b0cb5d054894a86c3ac28aa2878a6cf7ad27ade14d5a34c8dfe6523e8ba052', 'engine/src/client/cl_screen.c': '7722ab36edcfe17df2586cf8497d3e2a2a536c923448ad481f579d758fbce84f', 'engine/src/common/frame.c': '1dfcf476f11cc33878941efcf8e88f60211b6befe8e6eaf372c5ad7e3b82cb0c', 'engine/src/client/cl_main.c': 'ef114a3003e3ad8c84ac6c3d3098d543640b11b396b7649203cfc3429a420c81', 'game/src/g_spawn.cpp': '7f8bf4cd6d0b8baaf32355ccc9f55931972c1531daf5c6e22aa2dfb6826b3459'}
           for path, digest in expected.items():
               actual = hashlib.sha256(Path(path).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
               if actual != digest:
@@ -396,6 +404,12 @@ jobs:
           }
           if ($failed) { throw "$failed unit test program(s) failed" }
 
+      - name: Recheck exact patched source after build
+        shell: pwsh
+        run: |
+          python verify_fofo_source.py
+          if ($LASTEXITCODE -ne 0) { throw 'Source changed during build' }
+
       - name: Package
         shell: pwsh
         run: >
@@ -410,22 +424,25 @@ jobs:
           from pathlib import Path
           import hashlib, zipfile, struct, re, os
           BASE = "8e4e413c322fd2f697397fd28ec75526a29019c9"
-          PATCHES = {'Gunsmith02-UCL009.patch': 'fd6e9b6e88c5729184f5632e385358c21a1e5c0abfc09e38727f14b3ecd2474a', 'Gunfighter01-ConsoleFix.patch': 'cbbee860b32a5fafd46e480604f824fa2006d806369789712c25af3adf4f7965'}
+          PATCHES = {'Gunsmith02-UCL009.patch': 'fd6e9b6e88c5729184f5632e385358c21a1e5c0abfc09e38727f14b3ecd2474a', 'Gunfighter01-ConsoleFix.patch': 'cbbee860b32a5fafd46e480604f824fa2006d806369789712c25af3adf4f7965', 'Timekeeper01.patch': 'f9ba68f3e58f61614c09b14121a3a32b94d137b6852d7d37a45155806e928d54'}
           MARKERS = [
               b"fofo_gunsmith", b"fofo_gs_track", b"fofo_gs_scale",
               b"FOFO Gunsmith02: hand reference captured",
               b"FOFO Gunsmith: Arnimius native model loaded",
               b"fofo_home_motion60",
           ]
-          def verify_exe(data):
+          def verify_pe(data):
               if data[:2] != b"MZ": raise SystemExit("Not a PE executable")
               pe = struct.unpack_from("<I", data, 0x3c)[0]
               if data[pe:pe+4] != b"PE\0\0" or struct.unpack_from("<H", data, pe+4)[0] != 0x14c:
                   raise SystemExit("Expected Windows x86 PE")
+              return hashlib.sha256(data).hexdigest()
+          def verify_exe(data):
+              digest = verify_pe(data)
               for marker in MARKERS:
                   if marker not in data:
                       raise SystemExit("FOFO BINARY GATE FAILED: " + marker.decode())
-              return hashlib.sha256(data).hexdigest()
+              return digest
           def verify_source_patches():
               for path, digest in PATCHES.items():
                   if hashlib.sha256(Path(path).read_bytes()).hexdigest() != digest:
@@ -439,21 +456,29 @@ jobs:
               checksum = src.with_name(src.name + ".sha256")
               if hashlib.sha256(src.read_bytes()).hexdigest() != checksum.read_text().split()[0].lower():
                   raise SystemExit("Original package checksum mismatch")
-              dest = dist / "FOFO-Gunfighter01A-Verified-win32.zip"
+              dest = dist / "FOFO-Timekeeper01-win32.zip"
               with zipfile.ZipFile(src) as zin:
                   if zin.testzip() is not None: raise SystemExit("Bad source ZIP CRC")
                   names = zin.namelist()
                   if len(names) != len(set(names)): raise SystemExit("Duplicate ZIP member")
                   exe = zin.read("openMerc.exe")
                   digest = verify_exe(exe)
+                  required = {"openMerc.exe": "out/engine", "openMerc-ded.exe": "out/engine", "openmerc/gamex86.dll": "out/game"}
+                  binary_hashes = {}
+                  for name, builddir in required.items():
+                      data = zin.read(name)
+                      binary_hashes[name] = verify_pe(data)
+                      matches = list(Path(builddir).rglob(Path(name).name))
+                      if len(matches) != 1 or matches[0].read_bytes() != data:
+                          raise SystemExit("Package differs from exact built binary: " + name)
                   source = zin.read("openmerc/SOURCE.txt").decode("utf-8-sig")
                   if BASE not in source: raise SystemExit("Package source baseline mismatch")
-                  manifest = ("FOFO Gunfighter01A Verified | Windows x86\n"
+                  manifest = ("FOFO Timekeeper01 | Windows x86\n"
                               + "Repository: " + os.environ.get("GITHUB_REPOSITORY", "local") + "\n"
                               + "Workflow commit: " + os.environ.get("GITHUB_SHA", "local") + "\n"
                               + "Source baseline: " + BASE + "\n"
-                              + "Source: exact UCL009 plus the two included GPL source patches.\n"
-                              + "openMerc.exe SHA256: " + digest + "\n"
+                              + "Source: exact UCL009 plus the three included GPL source patches.\n"
+                              + "".join(n + " SHA256: " + h + "\n" for n,h in binary_hashes.items())
                               + "".join(n + " SHA256: " + h + "\n" for n,h in PATCHES.items())
                               + "Verified binary markers: " + ", ".join(m.decode() for m in MARKERS) + "\n"
                               + "Windows build and stock unit tests passed; live gameplay not tested.\n")
@@ -468,6 +493,8 @@ jobs:
               with zipfile.ZipFile(dest) as check:
                   if check.testzip() is not None or verify_exe(check.read("openMerc.exe")) != digest:
                       raise SystemExit("Final package verification failed")
+                  for name,h in binary_hashes.items():
+                      if verify_pe(check.read(name)) != h: raise SystemExit("Final binary mismatch: " + name)
                   for p,h in PATCHES.items():
                       if hashlib.sha256(check.read("openmerc/fofo-source/"+p)).hexdigest()!=h:
                           raise SystemExit("Final embedded source patch mismatch")
@@ -483,8 +510,8 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: FOFO-Gunfighter01A-Verified-win32
+          name: FOFO-Timekeeper01-win32
           path: |
-            dist-out/FOFO-Gunfighter01A-Verified-win32.zip
-            dist-out/FOFO-Gunfighter01A-Verified-win32.zip.sha256
+            dist-out/FOFO-Timekeeper01-win32.zip
+            dist-out/FOFO-Timekeeper01-win32.zip.sha256
           if-no-files-found: error
