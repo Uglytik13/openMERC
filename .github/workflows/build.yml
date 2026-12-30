@@ -1,8 +1,8 @@
-# FOFO Timekeeper01: Windows-only test workflow.
+# FOFO Timekeeper01: Windows-only security diagnostic; no executable artifacts.
 # Install as .github/workflows/build.yml on fofo-timekeeper01.
 # Pinned UCL009 + Gunsmith02 + ConsoleFix + Timekeeper01.
 # No releases, no push, no macOS/Linux builds; never uploads stock package.
-name: FOFO Timekeeper01
+name: FOFO Timekeeper01 Security Diagnostic
 
 on:
   push:
@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   windows:
-    name: Windows x86 - FOFO verified
+    name: Windows x86 - security diagnostic
     if: github.ref == 'refs/heads/fofo-timekeeper01'
     runs-on: windows-2022
     env:
@@ -378,32 +378,6 @@ jobs:
           set "OM_BUILD_DIR=%GITHUB_WORKSPACE%\out\player"
           call player\build.cmd Release || exit /b 1
 
-      - name: Unit tests
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          function Find-Test([string]$dir, [string]$name) {
-            Get-ChildItem -Path $dir -Recurse -File -Filter $name | Select-Object -First 1
-          }
-          $failed = 0
-          # required tests; the Ghoul and G3 tests skip their checks of stock data (none in CI)
-          foreach ($t in @(@('out\engine', 'sofpm_test.exe'), @('out\engine', 'cvar_test.exe'), @('out\player', 'pm_unit.exe'))) {
-            $exe = Find-Test $t[0] $t[1]
-            if (-not $exe) { Write-Host "::error::$($t[1]) was not built"; $failed++; continue }
-            & $exe.FullName
-            if ($LASTEXITCODE -ne 0) { $failed++ }
-          }
-          $g3 = Find-Test 'out\game' 'g3tests.exe'
-          if ($g3) { & $g3.FullName; if ($LASTEXITCODE -ne 0) { $failed++ } }
-          $gh = Find-Test 'out\engine' 'omghoul_test.exe'
-          if (-not $gh) { Write-Host '::error::omghoul_test.exe was not built'; $failed++ }
-          else {
-            New-Item -ItemType Directory -Force -Path out\no-ghoul-data, out\ghoul-renders | Out-Null
-            & $gh.FullName out\no-ghoul-data out\ghoul-renders
-            if ($LASTEXITCODE -ne 0) { $failed++ }
-          }
-          if ($failed) { throw "$failed unit test program(s) failed" }
-
       - name: Recheck exact patched source after build
         shell: pwsh
         run: |
@@ -481,7 +455,7 @@ jobs:
                               + "".join(n + " SHA256: " + h + "\n" for n,h in binary_hashes.items())
                               + "".join(n + " SHA256: " + h + "\n" for n,h in PATCHES.items())
                               + "Verified binary markers: " + ", ".join(m.decode() for m in MARKERS) + "\n"
-                              + "Windows build and stock unit tests passed; live gameplay not tested.\n")
+                              + "Windows diagnostic build; unit tests and live gameplay not executed.\n")
                   with zipfile.ZipFile(dest, "w", compression=zipfile.ZIP_DEFLATED) as zout:
                       for info in zin.infolist():
                           if info.filename == "openmerc/SOURCE.txt":
@@ -508,10 +482,92 @@ jobs:
           python 'verify_fofo_package.py'
           if ($LASTEXITCODE -ne 0) { throw 'FOFO verification failed' }
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: FOFO-Timekeeper01-win32
-          path: |
-            dist-out/FOFO-Timekeeper01-win32.zip
-            dist-out/FOFO-Timekeeper01-win32.zip.sha256
-          if-no-files-found: error
+      - name: Defender diagnostic - exact packaged members and archive
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $false
+          $archive = (Resolve-Path 'dist-out/FOFO-Timekeeper01-win32.zip').Path
+          $scanRoot = Join-Path $env:RUNNER_TEMP 'fofo-av-diagnostic'
+          if (Test-Path $scanRoot) { throw 'Unexpected pre-existing diagnostic directory' }
+          # Hash every member before any explicit scan; never run packaged executables.
+          @'
+          import hashlib, json, sys, zipfile
+          from pathlib import Path, PurePosixPath
+          archive, root = map(Path, sys.argv[1:])
+          print('ARCHIVE SHA256', hashlib.sha256(archive.read_bytes()).hexdigest(), flush=True)
+          root.mkdir()
+          rows = []
+          with zipfile.ZipFile(archive) as z:
+              if z.testzip() is not None: raise SystemExit('Bad ZIP CRC')
+              for i in z.infolist():
+                  if i.is_dir(): continue
+                  p = PurePosixPath(i.filename)
+                  if p.is_absolute() or '..' in p.parts or '\\' in i.filename or ':' in i.filename:
+                      raise SystemExit('Unsafe ZIP path: ' + i.filename)
+                  b = z.read(i)
+                  row = dict(name=i.filename, size=len(b), sha256=hashlib.sha256(b).hexdigest(), pe=b.startswith(b'MZ'))
+                  rows.append(row)
+                  print('MEMBER ' + json.dumps(row), flush=True)
+              (root / 'inventory.json').write_text(json.dumps(rows), encoding='utf-8')
+              for row in rows:
+                  if not row['pe']: continue
+                  p = root.joinpath(*PurePosixPath(row['name']).parts)
+                  p.parent.mkdir(parents=True, exist_ok=True)
+                  p.write_bytes(z.read(row['name']))
+          '@ | Set-Content -Encoding utf8 'diagnostic_inventory.py'
+          python diagnostic_inventory.py $archive $scanRoot
+          if ($LASTEXITCODE -ne 0) { throw 'Inventory incomplete; diagnostic inconclusive' }
+          Write-Host 'Checking Defender status (no settings or exclusions changed)'
+          Get-Command Get-MpComputerStatus, Update-MpSignature, Get-MpThreatDetection, Get-MpThreat -ErrorAction Stop | Out-Null
+          $status = Get-MpComputerStatus
+          $status | Select-Object AMRunningMode, AntivirusEnabled, RealTimeProtectionEnabled, AMServiceEnabled, AntivirusSignatureVersion, AntivirusSignatureLastUpdated | Format-List | Out-String | Write-Host
+          if (-not $status.AntivirusEnabled -or -not $status.AMServiceEnabled -or -not $status.RealTimeProtectionEnabled -or $status.AMRunningMode -ne 'Normal') { throw 'Defender not fully active on runner; diagnostic inconclusive' }
+          Update-MpSignature -ErrorAction Stop
+          $status = Get-MpComputerStatus
+          $status | Select-Object AMRunningMode, AntivirusEnabled, RealTimeProtectionEnabled, AntivirusSignatureVersion, AntivirusSignatureLastUpdated | Format-List | Out-String | Write-Host
+          if (-not $status.AntivirusEnabled -or -not $status.RealTimeProtectionEnabled -or -not $status.AntivirusSignatureLastUpdated -or $status.AntivirusSignatureLastUpdated -lt (Get-Date).AddDays(-2)) { throw 'Defender protections or signatures not verified; diagnostic inconclusive' }
+          $platform = Get-ChildItem "$env:ProgramData\Microsoft\Windows Defender\Platform" -Directory -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Where-Object { Test-Path (Join-Path $_.FullName 'MpCmdRun.exe') } | Select-Object -First 1
+          $scanner = if ($platform) { Join-Path $platform.FullName 'MpCmdRun.exe' } else { Join-Path $env:ProgramFiles 'Windows Defender\MpCmdRun.exe' }
+          if (-not (Test-Path $scanner)) { throw 'Defender scanner missing; diagnostic inconclusive' }
+          function Show-Detections {
+            Write-Host 'Defender threat detections (including any prior automatic remediation):'
+            Get-MpThreatDetection | ConvertTo-Json -Depth 6 | Write-Host
+            Get-MpThreat | ConvertTo-Json -Depth 6 | Write-Host
+          }
+          $rows = @(Get-Content (Join-Path $scanRoot 'inventory.json') -Raw | ConvertFrom-Json)
+          $peRows = @($rows | Where-Object pe)
+          foreach ($required in @('omlight.exe','openMerc.exe','openMerc-ded.exe','openmerc/gamex86.dll')) {
+            if ($required -notin $peRows.name) { throw "Missing expected PE member: $required" }
+          }
+          $issues = 0
+          Show-Detections
+          foreach ($row in $peRows) {
+            $path = Join-Path $scanRoot ($row.name.Replace('/','\'))
+            Write-Host "::group::DEFENDER MEMBER $($row.name) SHA256=$($row.sha256)"
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+              Write-Host 'MISSING before scan (possible automatic remediation)'; $issues++
+            } elseif ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() -ne $row.sha256) {
+              Write-Host 'HASH MISMATCH before scan'; $issues++
+            } else {
+              & $scanner -Scan -ScanType 3 -File $path
+              $rc = $LASTEXITCODE
+              Write-Host "SCAN RETURN CODE: $rc"
+              if ($rc -ne 0) { $issues++ }
+              if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { Write-Host 'MISSING after scan (possible remediation)'; $issues++ }
+              elseif ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() -ne $row.sha256) { Write-Host 'HASH MISMATCH after scan'; $issues++ }
+            }
+            Show-Detections
+            Write-Host '::endgroup::'
+          }
+          Write-Host '::group::DEFENDER FULL PACKAGE'
+          if (Test-Path -LiteralPath $archive -PathType Leaf) {
+            & $scanner -Scan -ScanType 3 -File $archive
+            Write-Host "SCAN RETURN CODE: $LASTEXITCODE"
+            if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $archive -PathType Leaf)) { $issues++ }
+          } else { Write-Host 'Archive missing before scan'; $issues++ }
+          Show-Detections
+          Write-Host '::endgroup::'
+          Write-Host 'A zero scanner return code alone does not establish safety; inspect every scan and threat record.'
+          Write-Host 'Diagnostic only. No packaged executables uploaded or executed.'
+          if ($issues) { throw "Security diagnostic identified $issues scan or integrity issues; inspect logs" }
